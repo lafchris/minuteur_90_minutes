@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ORION - Accès sécurisé</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;font-family:Arial,Helvetica,sans-serif}
+body{background:transparent;color:#eaf8ff;display:grid;place-items:center;padding:8px}
+.panel{width:min(100%,390px);padding:22px 20px 18px;border:1px solid #287b9b;border-radius:18px;
+background:radial-gradient(circle at 50% 0%,#153d56 0%,#071725 58%,#030a12 100%);
+box-shadow:0 0 22px #00bfff30,inset 0 0 20px #00aaff12;text-align:center}
+.kicker{font-size:10px;letter-spacing:.22em;font-weight:800;color:#72e5ff}
+h1{font-size:19px;letter-spacing:.08em;margin:8px 0 5px}
+.sub{font-size:11px;color:#91b5c7;margin:0 0 18px}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{font:inherit;cursor:pointer}
+.key{min-height:68px;border:1px solid #3b91b0;border-radius:12px;color:#eafaff;
+background:linear-gradient(145deg,#173b51,#091a29);box-shadow:inset 0 0 15px #2bbbe51c,0 5px 12px #0008;
+font-size:15px;font-weight:900;letter-spacing:.08em;transition:transform .12s,filter .12s}
+.key:hover,.digit:hover{filter:brightness(1.3);transform:translateY(-2px)}
+.key:active,.digit:active{transform:translateY(1px)}
+.status{min-height:40px;margin-top:16px;padding:10px;border-radius:8px;background:#06121e;border:1px solid #1b4960;
+font-size:12px;font-weight:700;color:#9fc9d9}
+.status.ok{color:#7dffca;border-color:#1e9c78}
+.status.bad{color:#ff8585;border-color:#a83c46}
+.small{font-size:9px;color:#66899b;margin-top:10px;letter-spacing:.08em}
+.hidden{display:none!important}
+.lock-display{margin:15px auto 12px;padding:12px;border:1px solid #1b4960;border-radius:10px;background:#06121e;
+font-size:25px;letter-spacing:.35em;color:#72e5ff;min-height:52px;max-width:210px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:245px;margin:0 auto}
+.digit{height:48px;border:1px solid #3b91b0;border-radius:10px;color:#eafaff;
+background:linear-gradient(145deg,#173b51,#091a29);font-size:18px;font-weight:800}
+.digit.action{font-size:12px;letter-spacing:.04em}
+.success{font-size:15px;line-height:1.5;color:#7dffca;font-weight:900;margin:18px 0 6px}
+</style>
+</head>
+<body>
+<main class="panel">
+  <div class="kicker">STATION ORION · CONTRÔLE MANUEL</div>
+  <section id="colorStep">
+    <h1>BOÎTIER DE COMMANDE</h1>
+    <p class="sub">Sélectionnez le bon bouton pour rétablir le système.</p>
+    <div class="buttons">
+      <button class="key" data-button="1">BOUTON 1</button>
+      <button class="key" data-button="2">BOUTON 2</button>
+      <button class="key" data-button="3">BOUTON 3</button>
+      <button class="key" data-button="4">BOUTON 4</button>
+    </div>
+    <div class="status" id="colorStatus" aria-live="polite">EN ATTENTE D’UNE ACTION</div>
+  </section>
+
+  <section id="lockStep" class="hidden">
+    <h1>VERROUILLAGE DE SÉCURITÉ</h1>
+    <p class="sub">Saisissez le numéro du bouton qui a rétabli le système.</p>
+    <div class="lock-display" id="display" aria-live="polite">—</div>
+    <div class="pad">
+      <button class="digit">1</button><button class="digit">2</button><button class="digit">3</button>
+      <button class="digit">4</button><button class="digit">5</button><button class="digit">6</button>
+      <button class="digit">7</button><button class="digit">8</button><button class="digit">9</button>
+      <button class="digit action" data-action="clear">EFFACER</button>
+      <button class="digit">0</button>
+      <button class="digit action" data-action="validate">OK</button>
+    </div>
+    <div class="status" id="lockStatus" aria-live="polite">CODE À 1 CHIFFRE</div>
+  </section>
+
+  <section id="successStep" class="hidden">
+    <h1>ACCÈS AUTORISÉ</h1>
+    <p class="success">MISSION DÉBLOQUÉE<br>Vous pouvez poursuivre sur Genially.</p>
+  </section>
+  <div class="small">SYSTÈME DE SÉCURITÉ ORION</div>
+</main>
+<script>
+const TIMER_KEY = 'orion_timer_state_v2';
+const PENALTY_SECONDS = 10 * 60;
+const CORRECT_BUTTON = 3;
+const SECRET_CODE = '3';
+let entered = '';
+
+function applyPenalty() {
+  try {
+    const raw = localStorage.getItem(TIMER_KEY);
+    const state = raw ? JSON.parse(raw) : null;
+    if (!state || typeof state.deadline !== 'number') return false;
+    if (state.ended || state.deadline <= Date.now()) return false;
+    state.deadline -= PENALTY_SECONDS * 1000;
+    localStorage.setItem(TIMER_KEY, JSON.stringify(state));
+    return true;
+  } catch (e) { return false; }
+}
+function penaltyMessage() {
+  return applyPenalty()
+    ? 'ERREUR ! PÉNALITÉ : 10 MINUTES RETIRÉES'
+    : 'ERREUR ! IMPOSSIBLE DE MODIFIER LE MINUTEUR';
+}
+
+document.querySelectorAll('.key').forEach(button => {
+  button.addEventListener('click', () => {
+    if (button.dataset.button === String(CORRECT_BUTTON)) {
+      document.getElementById('colorStatus').textContent = 'BOUTON CORRECT — VERROU ACTIVÉ';
+      document.getElementById('colorStatus').className = 'status ok';
+      document.getElementById('colorStep').classList.add('hidden');
+      document.getElementById('lockStep').classList.remove('hidden');
+    } else {
+      const status = document.getElementById('colorStatus');
+      status.textContent = penaltyMessage();
+      status.className = 'status bad';
+    }
+  });
+});
+
+const display = document.getElementById('display');
+const lockStatus = document.getElementById('lockStatus');
+function updateDisplay(){ display.textContent = entered || '—'; }
+document.querySelectorAll('.digit').forEach(button => {
+  button.addEventListener('click', () => {
+    if (button.dataset.action === 'clear') {
+      entered = '';
+      updateDisplay();
+      lockStatus.textContent = 'CODE À 1 CHIFFRE';
+      lockStatus.className = 'status';
+      return;
+    }
+    if (button.dataset.action === 'validate') {
+      if (entered === SECRET_CODE) {
+        document.getElementById('lockStep').classList.add('hidden');
+        document.getElementById('successStep').classList.remove('hidden');
+      } else {
+        lockStatus.textContent = penaltyMessage();
+        lockStatus.className = 'status bad';
+        entered = '';
+        updateDisplay();
+      }
+      return;
+    }
+    if (entered.length < 1) {
+      entered += button.textContent.trim();
+      updateDisplay();
+    }
+  });
+});
+</script>
+</body>
+</html>
