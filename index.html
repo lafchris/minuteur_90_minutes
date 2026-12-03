@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minuteur circulaire</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;font-family:Arial,Helvetica,sans-serif}
+body{display:grid;place-items:center;background:transparent;color:#eaf8ff;overflow:hidden}
+.widget{width:174px;height:205px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:5px 4px 7px;border-radius:16px;background:radial-gradient(circle at 50% 35%,rgba(15,54,78,.97),rgba(2,10,19,.98) 72%);border:1px solid #287b9b;box-shadow:0 0 16px rgba(0,190,255,.2),inset 0 0 15px rgba(0,140,200,.1)}
+.heading{font-size:10px;font-weight:800;letter-spacing:.18em;color:#72e5ff;margin:2px 0 7px}
+.dial{--progress:100%;width:140px;height:140px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(from -90deg,#19d8eb 0%,#48a9ff var(--progress),#17384a var(--progress),#17384a 100%);box-shadow:0 0 14px rgba(0,190,255,.22)}
+.dial:before{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#12334a,#04111d 75%);border:1px solid rgba(75,190,220,.25)}
+.dial-inner{position:relative;z-index:1;text-align:center}
+.timer{font-size:32px;font-weight:900;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#effcff;text-shadow:0 0 10px rgba(68,220,255,.65)}
+.caption{font-size:8px;letter-spacing:.15em;color:#91b5c7;margin-top:3px}
+.dial.warning{background:conic-gradient(from -90deg,#ffbf63 0%,#ff8a24 var(--progress),#49321d var(--progress),#49321d 100%)}
+.dial.critical{background:conic-gradient(from -90deg,#ff4848 0%,#ff1717 var(--progress),#4a171c var(--progress),#4a171c 100%);animation:pulse .7s infinite alternate}
+.dial.warning .timer{color:#ffd08c;text-shadow:0 0 10px #ff8a24}
+.dial.critical .timer{color:#ff6969;text-shadow:0 0 12px #ff1717}
+@keyframes pulse{from{filter:brightness(1)}to{filter:brightness(.72)}}
+.penalty{margin-top:8px;border:0;border-radius:7px;padding:7px 10px;background:#a92835;color:#fff;font-size:9px;font-weight:900;letter-spacing:.04em;cursor:pointer;box-shadow:0 0 9px rgba(255,35,55,.2)}
+.penalty:hover{filter:brightness(1.2)}
+.note{font-size:8px;color:#7897a8;margin-top:5px}
+.overlay{display:none;position:fixed;inset:0;z-index:10;place-items:center;background:rgba(0,0,0,.96);text-align:center;padding:12px}
+.overlay.show{display:grid}
+.loss{max-width:95%;animation:appear .5s ease-out}
+@keyframes appear{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.boom{font-size:60px;filter:drop-shadow(0 0 18px #ff4a16)}
+.loss h2{color:#ff3b32;font-size:34px;margin:0 0 8px;letter-spacing:.08em;text-shadow:0 0 18px #ff2a16}
+.loss p{font-size:17px;line-height:1.3;margin:0 auto 15px}
+.restart{background:#e84935;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:800;font-size:11px;cursor:pointer}
+.flash{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;background:#fff}
+.flash.go{animation:flash .65s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+</style>
+</head>
+<body>
+<div class="widget" aria-live="polite">
+ <div class="heading">COMPTE À REBOURS</div>
+ <div class="dial" id="dial">
+  <div class="dial-inner">
+   <div class="timer" id="timer">90:00</div>
+   <div class="caption" id="status">MISSION EN COURS</div>
+  </div>
+ </div>
+ <button class="penalty" id="penalty">ERREUR : −10 MIN</button>
+ <div class="note">Chaque erreur réduit le temps restant</div>
+</div>
+<div class="flash" id="flash"></div>
+<div class="overlay" id="overlay">
+ <div class="loss">
+  <div class="boom">💥</div>
+  <h2>PERDU !</h2>
+  <p>Le temps est écoulé. Votre équipe n’a pas réussi à accomplir sa mission.</p>
+  <button class="restart" id="restart">RECOMMENCER LA MISSION</button>
+ </div>
+</div>
+<script>
+(() => {
+ const TOTAL=90*60, KEY='orion_timer_state_v2';
+ const timer=document.getElementById('timer'), dial=document.getElementById('dial');
+ const status=document.getElementById('status'), overlay=document.getElementById('overlay');
+ let audioCtx=null, ended=false, interval=null;
+ function loadState(){
+  try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.deadline==='number')return s;}catch(e){}
+  const s={deadline:Date.now()+TOTAL*1000,ended:false};saveState(s);return s;
+ }
+ function saveState(s){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
+ let state=loadState();
+ function unlockAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();}
+ function remaining(){return Math.max(0,Math.ceil((state.deadline-Date.now())/1000));}
+ function fmt(n){n=Math.max(0,n);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
+ function render(){
+  const r=remaining(), pct=Math.max(0,Math.min(100,r/TOTAL*100));
+  timer.textContent=fmt(r);dial.style.setProperty('--progress',pct+'%');
+  dial.classList.toggle('warning',r<=900&&r>300);dial.classList.toggle('critical',r<=300);
+  if(!ended)status.textContent=r<=300?'ALERTE CRITIQUE':'MISSION EN COURS';
+  if(r<=0)finish();
+ }
+ function sound(){
+  unlockAudio();if(!audioCtx)return;
+  const ctx=audioCtx,now=ctx.currentTime,duration=2.4;
+  const buf=ctx.createBuffer(1,Math.floor(ctx.sampleRate*duration),ctx.sampleRate),data=buf.getChannelData(0);
+  for(let i=0;i<data.length;i++){const t=i/ctx.sampleRate;data[i]=(Math.random()*2-1)*Math.pow(1-t/duration,2.2);}
+  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buf;filter.type='lowpass';filter.frequency.setValueAtTime(900,now);filter.frequency.exponentialRampToValueAtTime(90,now+1.8);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.9,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.start(now);src.stop(now+duration);
+  const osc=ctx.createOscillator(),og=ctx.createGain();osc.type='sine';osc.frequency.setValueAtTime(95,now);osc.frequency.exponentialRampToValueAtTime(28,now+1.5);
+  og.gain.setValueAtTime(.0001,now);og.gain.exponentialRampToValueAtTime(.65,now+.03);og.gain.exponentialRampToValueAtTime(.0001,now+1.7);
+  osc.connect(og);og.connect(ctx.destination);osc.start(now);osc.stop(now+1.8);
+ }
+ function finish(){
+  if(ended)return;ended=true;state.deadline=Date.now();state.ended=true;saveState(state);clearInterval(interval);
+  status.textContent='TEMPS ÉCOULÉ';overlay.classList.add('show');
+  const f=document.getElementById('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');sound();
+ }
+ function penalty(){
+  if(remaining()<=0)return;unlockAudio();state.deadline-=600000;saveState(state);render();
+ }
+ function restart(){
+  unlockAudio();ended=false;state={deadline:Date.now()+TOTAL*1000,ended:false};saveState(state);overlay.classList.remove('show');render();
+  if(!interval)interval=setInterval(render,200);
+ }
+ document.getElementById('penalty').addEventListener('click',penalty);
+ document.getElementById('restart').addEventListener('click',restart);
+ window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{state=JSON.parse(e.newValue);ended=!!state.ended;overlay.classList.toggle('show',ended);render();}catch(err){}}});
+ if(state.ended||remaining()<=0){ended=true;overlay.classList.add('show');timer.textContent='00:00';dial.style.setProperty('--progress','0%');status.textContent='TEMPS ÉCOULÉ';}
+ else{render();interval=setInterval(render,200);}
+})();
+</script>
+</body>
+</html>
