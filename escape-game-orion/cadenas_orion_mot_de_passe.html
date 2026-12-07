@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORION - Autorisation de lancement</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:transparent;color:#eafaff;font-family:Arial,sans-serif}
+.panel{width:100%;max-width:430px;padding:26px 22px;background:linear-gradient(145deg,#051427,#07263d);border:1px solid #1bc7e8;border-radius:18px;box-shadow:0 0 24px #00c8eb33;text-align:center}
+.tag{color:#54e7ff;letter-spacing:3px;font-size:11px;font-weight:bold}h1{margin:12px 0 18px;font-size:22px;color:white}
+p{line-height:1.5;font-size:15px;color:#c9e8f2}input{width:100%;margin:16px 0 12px;padding:14px;border:1px solid #39cce8;border-radius:9px;background:#06182a;color:white;text-align:center;font-size:21px;letter-spacing:5px;text-transform:uppercase}
+button{width:100%;padding:13px;border:0;border-radius:9px;background:linear-gradient(90deg,#00a9ce,#20d5e8);color:#032033;font-size:14px;font-weight:bold;cursor:pointer}
+#feedback{min-height:25px;margin-top:14px;font-weight:bold}.error{color:#ff8585}.success{display:none;margin-top:18px;padding:16px 12px;border:1px solid #48e5a5;border-radius:10px;background:#0d5c4840}.success strong{display:block;color:#70f5bd;font-size:18px;margin-bottom:8px}.success p{margin:0;color:#e4fff4}
+</style>
+</head>
+<body>
+<main class="panel">
+<div class="tag">STATION ORION • CONTRÔLE D'ACCÈS</div>
+<h1>ALERTE — ACCÈS RESTREINT</h1>
+<p>L'ordinateur de bord exige le mot de passe de la station pour autoriser le lancement de la procédure d'urgence.</p>
+<p><strong>Quel est le nom de votre station ?</strong></p>
+<form id="form">
+<input id="code" type="text" maxlength="20" autocomplete="off" placeholder="MOT DE PASSE" aria-label="Mot de passe">
+<button type="submit">VALIDER L'IDENTIFICATION</button>
+</form>
+<div id="feedback" aria-live="polite"></div>
+<div class="success" id="success"><strong>IDENTIFICATION CONFIRMÉE !</strong><p>Équipage ORION reconnu. Procédure de lancement autorisée. Vous avez 90 minutes pour sauver la station.</p></div>
+</main>
+<script>
+const form=document.getElementById('form'),input=document.getElementById('code'),feedback=document.getElementById('feedback'),success=document.getElementById('success');
+form.addEventListener('submit',e=>{e.preventDefault();if(input.value.trim().toUpperCase()==='ORION'){feedback.textContent='';success.style.display='block';form.style.display='none';}else{feedback.textContent='IDENTIFICATION REFUSÉE — MOT DE PASSE INCORRECT.';feedback.className='error';input.select();}});
+</script>
+</body></html>
