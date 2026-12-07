@@ -120,7 +120,7 @@ body{display:grid;place-items:center;background:transparent;color:#eaf8ff;overfl
   timer.textContent='90:00';dial.style.setProperty('--progress','100%');status.textContent='PRÊT À DÉMARRER';
  }
  function newGame(){
-  if(!confirm('Démarrer une nouvelle partie ? Le temps actuel sera remplacé par 90 minutes.'))return;
+  if(!confirm('Voulez-vous vraiment recommencer une partie ? Le chronomètre sera remis à 90 minutes et le temps déjà écoulé sera perdu.'))return;
   startNew();
  }
  document.getElementById('penalty').addEventListener('click',penalty);
