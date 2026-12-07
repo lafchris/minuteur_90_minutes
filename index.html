@@ -22,6 +22,14 @@ body{display:grid;place-items:center;background:transparent;color:#eaf8ff;overfl
 @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(.72)}}
 .penalty{margin-top:8px;border:0;border-radius:7px;padding:7px 10px;background:#a92835;color:#fff;font-size:9px;font-weight:900;letter-spacing:.04em;cursor:pointer;box-shadow:0 0 9px rgba(255,35,55,.2)}
 .penalty:hover{filter:brightness(1.2)}
+.new-game{margin-top:5px;border:1px solid #287b9b;border-radius:7px;padding:5px 9px;background:rgba(8,40,58,.9);color:#9feeff;font-size:8px;font-weight:800;letter-spacing:.04em;cursor:pointer}
+.new-game:hover{filter:brightness(1.2)}
+.start-screen{display:none;position:fixed;inset:0;z-index:20;place-items:center;background:rgba(2,10,19,.97);text-align:center;padding:14px}
+.start-screen.show{display:grid}
+.start-card{max-width:290px;border:1px solid #287b9b;border-radius:14px;padding:20px;background:radial-gradient(circle at 50% 20%,#12334a,#04111d 78%);box-shadow:0 0 20px rgba(0,190,255,.25)}
+.start-card h2{font-size:18px;color:#72e5ff;letter-spacing:.08em;margin:0 0 10px}
+.start-card p{font-size:12px;line-height:1.4;margin:0 0 16px;color:#d5edf7}
+.start-btn{background:#08a9c5;color:#00131d;border:0;border-radius:8px;padding:11px 16px;font-weight:900;font-size:12px;cursor:pointer}
 .note{font-size:8px;color:#7897a8;margin-top:5px}
 .overlay{display:none;position:fixed;inset:0;z-index:10;place-items:center;background:rgba(0,0,0,.96);text-align:center;padding:12px}
 .overlay.show{display:grid}
@@ -47,8 +55,10 @@ body{display:grid;place-items:center;background:transparent;color:#eaf8ff;overfl
  </div>
  <button class="penalty" id="penalty">ERREUR : −10 MIN</button>
  <div class="note">Chaque erreur réduit le temps restant</div>
+ <button class="new-game" id="newGame">NOUVELLE PARTIE</button>
 </div>
 <div class="flash" id="flash"></div>
+<div class="start-screen" id="startScreen"><div class="start-card"><h2>MISSION ORION</h2><p>Le compte à rebours de 90 minutes démarre lorsque vous cliquez.</p><button class="start-btn" id="startBtn">LANCER LA PARTIE</button></div></div>
 <div class="overlay" id="overlay">
  <div class="loss">
   <div class="boom">💥</div>
@@ -62,15 +72,15 @@ body{display:grid;place-items:center;background:transparent;color:#eaf8ff;overfl
  const TOTAL=90*60, KEY='orion_timer_state_v2';
  const timer=document.getElementById('timer'), dial=document.getElementById('dial');
  const status=document.getElementById('status'), overlay=document.getElementById('overlay');
- let audioCtx=null, ended=false, interval=null;
+ const startScreen=document.getElementById('startScreen');
+ let audioCtx=null, ended=false, interval=null, state=null;
  function loadState(){
   try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.deadline==='number')return s;}catch(e){}
-  const s={deadline:Date.now()+TOTAL*1000,ended:false};saveState(s);return s;
+  return null;
  }
  function saveState(s){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
- let state=loadState();
  function unlockAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();}
- function remaining(){return Math.max(0,Math.ceil((state.deadline-Date.now())/1000));}
+ function remaining(){return state?Math.max(0,Math.ceil((state.deadline-Date.now())/1000)):TOTAL;}
  function fmt(n){n=Math.max(0,n);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
  function render(){
   const r=remaining(), pct=Math.max(0,Math.min(100,r/TOTAL*100));
@@ -92,22 +102,47 @@ body{display:grid;place-items:center;background:transparent;color:#eaf8ff;overfl
   osc.connect(og);og.connect(ctx.destination);osc.start(now);osc.stop(now+1.8);
  }
  function finish(){
-  if(ended)return;ended=true;state.deadline=Date.now();state.ended=true;saveState(state);clearInterval(interval);
+  if(ended)return;ended=true;state.deadline=Date.now();state.ended=true;saveState(state);clearInterval(interval);interval=null;
   status.textContent='TEMPS ÉCOULÉ';overlay.classList.add('show');
   const f=document.getElementById('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');sound();
  }
  function penalty(){
-  if(remaining()<=0)return;unlockAudio();state.deadline-=600000;saveState(state);render();
+  if(!state||remaining()<=0)return;unlockAudio();state.deadline-=600000;saveState(state);render();
  }
- function restart(){
-  unlockAudio();ended=false;state={deadline:Date.now()+TOTAL*1000,ended:false};saveState(state);overlay.classList.remove('show');render();
+ function startNew(){
+  unlockAudio();ended=false;state={deadline:Date.now()+TOTAL*1000,ended:false};saveState(state);
+  startScreen.classList.remove('show');overlay.classList.remove('show');render();
   if(!interval)interval=setInterval(render,200);
  }
+ function showStart(){
+  clearInterval(interval);interval=null;ended=false;
+  startScreen.classList.add('show');overlay.classList.remove('show');
+  timer.textContent='90:00';dial.style.setProperty('--progress','100%');status.textContent='PRÊT À DÉMARRER';
+ }
+ function newGame(){
+  if(!confirm('Démarrer une nouvelle partie ? Le temps actuel sera remplacé par 90 minutes.'))return;
+  startNew();
+ }
  document.getElementById('penalty').addEventListener('click',penalty);
- document.getElementById('restart').addEventListener('click',restart);
- window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{state=JSON.parse(e.newValue);ended=!!state.ended;overlay.classList.toggle('show',ended);render();}catch(err){}}});
- if(state.ended||remaining()<=0){ended=true;overlay.classList.add('show');timer.textContent='00:00';dial.style.setProperty('--progress','0%');status.textContent='TEMPS ÉCOULÉ';}
- else{render();interval=setInterval(render,200);}
+ document.getElementById('restart').addEventListener('click',startNew);
+ document.getElementById('startBtn').addEventListener('click',startNew);
+ document.getElementById('newGame').addEventListener('click',newGame);
+ window.addEventListener('storage',e=>{
+  if(e.key===KEY){
+   state=loadState();
+   if(!state){showStart();return;}
+   ended=!!state.ended;
+   startScreen.classList.remove('show');
+   overlay.classList.toggle('show',ended);
+   if(ended){clearInterval(interval);interval=null;render();}
+   else{render();if(!interval)interval=setInterval(render,200);}
+  }
+ });
+ state=loadState();
+ if(!state){showStart();}
+ else if(state.ended||state.deadline<=Date.now()){
+  ended=true;overlay.classList.add('show');timer.textContent='00:00';dial.style.setProperty('--progress','0%');status.textContent='TEMPS ÉCOULÉ';
+ }else{render();interval=setInterval(render,200);}
 })();
 </script>
 </body>
