@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ORION - Réactivation de la station</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;font-family:Arial,Helvetica,sans-serif}
+body{background:transparent;color:#eaf8ff;display:grid;place-items:center;padding:8px}
+.panel{width:min(100%,390px);padding:22px 20px 18px;border:1px solid #287b9b;border-radius:18px;
+background:radial-gradient(circle at 50% 0%,#153d56 0%,#071725 58%,#030a12 100%);
+box-shadow:0 0 22px #00bfff30,inset 0 0 20px #00aaff12;text-align:center}
+.kicker{font-size:10px;letter-spacing:.22em;font-weight:800;color:#72e5ff}
+h1{font-size:19px;letter-spacing:.08em;margin:8px 0 5px}
+.sub{font-size:11px;color:#91b5c7;margin:0 0 18px}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{font:inherit;cursor:pointer}
+.key{min-height:68px;border:1px solid #3b91b0;border-radius:12px;color:#eafaff;
+background:linear-gradient(145deg,#173b51,#091a29);box-shadow:inset 0 0 15px #2bbbe51c,0 5px 12px #0008;
+font-size:15px;font-weight:900;letter-spacing:.08em;transition:transform .12s,filter .12s}
+.key:hover{filter:brightness(1.3);transform:translateY(-2px)}
+.key:active{transform:translateY(1px)}
+.key:disabled{opacity:.55;cursor:default;transform:none}
+.status{min-height:40px;margin-top:16px;padding:10px;border-radius:8px;background:#06121e;border:1px solid #1b4960;
+font-size:12px;font-weight:700;color:#9fc9d9;line-height:1.5}
+.status.ok{color:#7dffca;border-color:#1e9c78}
+.status.bad{color:#ff8585;border-color:#a83c46}
+.small{font-size:9px;color:#66899b;margin-top:10px;letter-spacing:.08em}
+.hidden{display:none!important}
+.success{font-size:13px;line-height:1.55;color:#d9faff;margin:14px 0 6px}
+.success strong{display:block;color:#7dffca;font-size:17px;margin-bottom:8px}
+.reveal-label{font-size:11px;font-weight:800;color:#eaf8ff;margin-top:14px;line-height:1.45}
+.code{font-size:30px;font-weight:900;letter-spacing:.2em;color:#72e5ff;margin-top:5px;text-shadow:0 0 12px #00bfff66}
+</style>
+</head>
+<body>
+<main class="panel">
+  <div class="kicker">STATION ORION · CONTRÔLE MANUEL</div>
+  <section id="colorStep">
+    <h1>BOÎTIER DE COMMANDE</h1>
+    <p class="sub">Sélectionnez le bon bouton pour rallumer la station.</p>
+    <div class="buttons">
+      <button class="key" data-button="1">BOUTON 1</button>
+      <button class="key" data-button="2">BOUTON 2</button>
+      <button class="key" data-button="3">BOUTON 3</button>
+      <button class="key" data-button="4">BOUTON 4</button>
+    </div>
+    <div class="status" id="colorStatus" aria-live="polite">EN ATTENTE D’UNE ACTION</div>
+  </section>
+
+  <section id="successStep" class="hidden" aria-live="polite">
+    <h1>✓ STATION ORION RALLUMÉE !</h1>
+    <p class="success">Le système électrique est rétabli. Bravo !<br>Vous pouvez maintenant poursuivre votre mission.</p>
+    <div class="reveal-label">CODE POUR DÉVERROUILLER L’ACCÈS À LA MISSION SUIVANTE :</div>
+    <div class="code">5824</div>
+  </section>
+  <div class="small">SYSTÈME DE SÉCURITÉ ORION</div>
+</main>
+<script>
+const TIMER_KEY = 'orion_timer_state_v2';
+const PENALTY_SECONDS = 10 * 60;
+const CORRECT_BUTTON = 3;
+let solved = false;
+
+function applyPenalty() {
+  try {
+    const raw = localStorage.getItem(TIMER_KEY);
+    const state = raw ? JSON.parse(raw) : null;
+    if (!state || typeof state.deadline !== 'number') return false;
+    if (state.ended || state.deadline <= Date.now()) return false;
+    state.deadline -= PENALTY_SECONDS * 1000;
+    localStorage.setItem(TIMER_KEY, JSON.stringify(state));
+    return true;
+  } catch (e) { return false; }
+}
+
+document.querySelectorAll('.key').forEach(button => {
+  button.addEventListener('click', () => {
+    if (solved) return;
+    const status = document.getElementById('colorStatus');
+    if (button.dataset.button === String(CORRECT_BUTTON)) {
+      solved = true;
+      document.getElementById('colorStep').classList.add('hidden');
+      document.getElementById('successStep').classList.remove('hidden');
+    } else {
+      const applied = applyPenalty();
+      status.textContent = applied
+        ? 'MAUVAISE COMMANDE ! PÉNALITÉ : 10 MINUTES RETIRÉES.'
+        : 'MAUVAISE COMMANDE ! PÉNALITÉ NON APPLIQUÉE : MINUTEUR NON DISPONIBLE.';
+      status.className = 'status bad';
+    }
+  });
+});
+</script>
+</body>
+</html>
