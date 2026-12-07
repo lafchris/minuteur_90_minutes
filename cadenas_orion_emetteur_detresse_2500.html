@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORION – Émetteur de signaux de détresse</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:14px;background:transparent;color:#eaf8ff;font-family:Arial,sans-serif}
+.panel{width:100%;max-width:360px;padding:22px 20px 18px;border:1px solid #39bde8;border-radius:17px;background:linear-gradient(145deg,#06152f,#092d49 58%,#06152c);box-shadow:0 0 22px #00beff40,inset 0 0 18px #00beff14;text-align:center}
+.eyebrow{color:#78eaff;font-size:10px;font-weight:bold;letter-spacing:2px;margin-bottom:8px}h1{margin:0 0 8px;font-size:21px;letter-spacing:1.5px}
+.subtitle{margin:0 0 17px;color:#b7d8e8;font-size:12px;line-height:1.5}.display{min-height:48px;margin:0 auto 15px;padding:10px;border:1px solid #267da0;border-radius:8px;background:#031126;color:#8df1ff;font-size:25px;letter-spacing:12px;text-indent:12px}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}button{border:1px solid #3c9cbd;border-radius:9px;padding:13px 8px;color:#effbff;background:linear-gradient(180deg,#164765,#09283f);font-size:18px;font-weight:bold;cursor:pointer;box-shadow:0 3px 0 #031525}
+button.action{font-size:12px}button.clear{color:#ffc1c1;border-color:#a64b59}.status{min-height:43px;margin-top:15px;padding:11px 8px;border-radius:7px;border:1px solid #28546b;background:#06182a;color:#a8c9d8;font-size:11px;font-weight:bold;line-height:1.4}.bad{color:#ff9a9a!important;border-color:#a94350!important}
+.foot{margin-top:12px;color:#7195a8;font-size:9px;letter-spacing:1px}.hidden{display:none}.success{padding:18px 4px 8px}.symbol{font-size:44px;margin-bottom:10px}.success h2{color:#8cffc5;font-size:21px;letter-spacing:1px;margin:0 0 9px}.success p{color:#c3e6ee;font-size:12px;line-height:1.5;margin:0}
+</style></head><body><main class="panel">
+<div id="lockScreen"><div class="eyebrow">STATION ORION · CONTRÔLE D'ACCÈS</div><h1>ÉMETTEUR DE DÉTRESSE</h1>
+<p class="subtitle">Programmez l’émetteur pour envoyer le signal de détresse à la Terre.</p><div class="display" id="display">—</div>
+<div class="keypad">
+<button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button>
+<button data-d="4">4</button><button data-d="5">5</button><button data-d="6">6</button>
+<button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button>
+<button class="action clear" id="clear">EFFACER</button><button data-d="0">0</button><button class="action" id="ok">VALIDER</button>
+</div><div class="status" id="status">EN ATTENTE DU CODE</div><div class="foot">SYSTÈME DE SÉCURITÉ ORION</div></div>
+<div id="success" class="success hidden"><div class="symbol">✓</div><h2>SIGNAUX DE DÉTRESSE ÉMIS !</h2><p>L’émetteur est opérationnel. Le signal de détresse a été envoyé vers la Terre.<br><br><strong>CODE POUR DÉVERROUILLER L’ACCÈS À LA MISSION SUIVANTE :</strong><br><span style="display:block;margin-top:8px;color:#8df1ff;font-size:30px;letter-spacing:5px;font-weight:bold">8462</span></p></div>
+</main><script>
+(()=>{const KEY='orion_timer_state_v2',CODE='2500',PENALTY=600000;let value='';
+const display=document.getElementById('display'),status=document.getElementById('status');
+function show(){display.textContent=value?'•'.repeat(value.length):'—'}
+function penalty(){try{let s=JSON.parse(localStorage.getItem(KEY));if(!s||typeof s.deadline!=='number')return false;s.deadline-=PENALTY;localStorage.setItem(KEY,JSON.stringify(s));return true}catch(e){return false}}
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(value.length<4)value+=b.dataset.d;show();status.textContent='CODE EN COURS DE SAISIE';status.className='status'});
+document.getElementById('clear').onclick=()=>{value='';show();status.textContent='SAISIE EFFACÉE';status.className='status'};
+document.getElementById('ok').onclick=()=>{if(value===CODE){document.getElementById('lockScreen').classList.add('hidden');document.getElementById('success').classList.remove('hidden')}else{status.textContent=penalty()?'CODE INCORRECT ! PÉNALITÉ : 10 MINUTES RETIRÉES':'CODE INCORRECT ! PÉNALITÉ NON APPLIQUÉE';status.className='status bad';value='';show()}};
+})();
+</script></body></html>
